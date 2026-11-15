@@ -53,7 +53,7 @@ var SITE_CONFIG = {
         { name: "时间", url: "https://clockzone.net/zh-CN/worldclock", icon: "icons/sj.png" },
         { name: "TTP", url: "https://www.thetradingpit.com/zh-hans/", icon: "icons/ttp.png" },
         { name: "VPS", url: "https://cloud.colocrossing.com/clientarea.php", icon: "icons/logo.png" },
-        { name: "词元所", url: "https://cysuo.com/developer/usage", icon: "icons/logo-cysuo.png" },
+        { name: "词元所", url: "https://cysuo.com/developer/usage", icon: "" },
       ],
     },
   ],
