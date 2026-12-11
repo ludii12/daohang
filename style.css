@@ -11,12 +11,10 @@
   --input-bg: rgba(255, 255, 255, 0.76);
   --accent: #007aff;
   --base-bg: #edf2f7;
-  --cursor-x: 50vw;
-  --cursor-y: 50vh;
-  --bg-image: url("backgrounds/bg-gradient-purple.png");
+  --flow-center: rgba(255, 255, 255, 0.42);
 }
 
-[data-theme="dark"] {
+html[data-theme="dark"] {
   --text-color: #f5f7fb;
   --text-secondary: #b7bec9;
   --text-muted: #7d8592;
@@ -29,6 +27,7 @@
   --input-bg: rgba(31, 35, 44, 0.78);
   --accent: #4da3ff;
   --base-bg: #0b0d12;
+  --flow-center: rgba(8, 10, 16, 0.45);
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -48,41 +47,64 @@ body {
 a { color: inherit; text-decoration: none; }
 button, input { font: inherit; }
 
+/* 动态背景：几个柔和色块缓慢漂移。只用 transform 动画（合成层，不触发重绘） */
 .bg-blobs {
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
   overflow: hidden;
-  background: var(--bg-image) center / cover no-repeat;
+  background: var(--base-bg);
 }
 
+/* 背景用低分辨率画布绘制后拉伸铺满：每帧只画 320×180，合成开销极小 */
+.bg-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* 磨砂颗粒：只有这层有，圆片里没有 */
+.bg-grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.34;
+  background-size: 180px 180px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 1.1 -0.3'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* 鼠标周围的清晰区域：和原版一样用径向柔边遮罩，边缘 82px→150px 渐隐 */
+.bg-lens {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 320px;
+  height: 320px;
+  border-radius: 50%;
+  pointer-events: none;
+  will-change: transform;
+  -webkit-mask-image: radial-gradient(circle 150px, #000 0 82px, rgba(0, 0, 0, 0.65) 116px, transparent 150px);
+  mask-image: radial-gradient(circle 150px, #000 0 82px, rgba(0, 0, 0, 0.65) 116px, transparent 150px);
+}
+
+.bg-lens .bg-canvas {
+  inset: auto;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+}
+
+/* 中间提亮，保证时钟和搜索框的对比度 */
 .bg-blobs::after {
   content: "";
   position: absolute;
-  inset: -24px;
-  background: rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(18px) saturate(1.2);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2);
-  mask-image: radial-gradient(
-    circle 150px at var(--cursor-x) var(--cursor-y),
-    transparent 0 82px,
-    rgba(0, 0, 0, 0.35) 116px,
-    #000 158px
-  );
-  -webkit-mask-image: radial-gradient(
-    circle 150px at var(--cursor-x) var(--cursor-y),
-    transparent 0 82px,
-    rgba(0, 0, 0, 0.35) 116px,
-    #000 158px
-  );
+  inset: 0;
+  background: radial-gradient(ellipse 60% 55% at 50% 46%, var(--flow-center), transparent 100%);
 }
-
-[data-theme="dark"] .bg-blobs::after {
-  background: rgba(0, 0, 0, 0.12);
-}
-
-.blob { display: none; }
 
 .top-cluster {
   position: fixed;
