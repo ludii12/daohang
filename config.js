@@ -24,7 +24,7 @@ var SITE_CONFIG = {
         { name: "GLM", url: "https://bigmodel.cn/", icon: "icons/zai.png" },
         { name: "MiniMax", url: "https://www.minimax.io/", icon: "icons/minimax-color.png" },
         { name: "Kimi", url: "https://https://platform.kimi.com/", icon: "icons/kimi.png" },
-        { name: "Agnes", url: "https://agnes-ai.com/", icon: "icons/agnes.png" },
+        { name: "Agnes", url: "https://agnes-ai.com/", icon: "icons/agnes-icon.png" },
         { name: "千问", url: "https://chat.qwen.ai", icon: "icons/qwen-color.png" },
       ],
     },
