@@ -37,22 +37,117 @@
   var customSites = [];
   var siteIndex = [];
   var currentEngine = config.searchEngines[0];
-  var backgroundImages = [
-    "backgrounds/bg-triangle.png",
-    "backgrounds/bg-circles-bright.png",
-    "backgrounds/bg-gradient-purple.png",
-    "backgrounds/bg-gradient-warm.png",
-    "backgrounds/bg-circles-soft.png",
+
+  var FLOW_PALETTES = {
+    "": { base: ["#ffffff", "#fff6f3", "#ffffff"], blobs: [[245, 44, 107, 0.62], [255, 112, 69, 0.6], [255, 186, 120, 0.58], [139, 92, 246, 0.3]], tint: [255, 255, 255, 0.2] },
+    blue: { base: ["#ffffff", "#f2f6ff", "#ffffff"], blobs: [[59, 130, 246, 0.6], [99, 102, 241, 0.55], [34, 211, 238, 0.5], [167, 139, 250, 0.34]], tint: [255, 255, 255, 0.2] },
+    green: { base: ["#ffffff", "#f1fbf5", "#ffffff"], blobs: [[16, 185, 129, 0.58], [132, 204, 22, 0.5], [45, 212, 191, 0.5], [163, 230, 53, 0.36]], tint: [255, 255, 255, 0.2] },
+    amber: { base: ["#ffffff", "#fffaf0", "#ffffff"], blobs: [[245, 158, 11, 0.6], [251, 113, 133, 0.52], [253, 224, 71, 0.5], [249, 115, 22, 0.34]], tint: [255, 255, 255, 0.2] },
+    violet: { base: ["#ffffff", "#faf4ff", "#ffffff"], blobs: [[139, 92, 246, 0.6], [236, 72, 153, 0.52], [192, 132, 252, 0.5], [99, 102, 241, 0.34]], tint: [255, 255, 255, 0.2] },
+    ocean: { base: ["#ffffff", "#eef9ff", "#ffffff"], blobs: [[14, 165, 233, 0.6], [20, 184, 166, 0.52], [56, 189, 248, 0.5], [37, 99, 235, 0.32]], tint: [255, 255, 255, 0.2] }
+  };
+  var FLOW_DARK = { base: ["#0b0d12", "#15101a", "#0b0d12"], tint: [0, 0, 0, 0.16], blobAlpha: 0.5 };
+  var FLOW_BLOBS = [
+    { x: 0.18, y: 0.37, r: 0.32, ax: 0.12, ay: 0.14, px: 20, py: 11 },
+    { x: 0.55, y: 0.40, r: 0.29, ax: 0.13, ay: 0.12, px: 16, py: 6 },
+    { x: 0.50, y: 0.62, r: 0.34, ax: 0.10, ay: 0.16, px: 24, py: 11 },
+    { x: 0.65, y: 0.63, r: 0.21, ax: 0.14, ay: 0.10, px: 28, py: 17 }
   ];
 
-  function initBackground() {
-    var randomImage = backgroundImages[Math.floor(Math.random() * backgroundImages.length)];
-    document.documentElement.style.setProperty("--bg-image", "url('" + randomImage + "')");
+  // 背景画在 320×180 的小画布上再拉伸铺满；鼠标圆片是同一帧的第二个画布，只移动 transform。
+  function initFlowBackground() {
+    var canvas = document.getElementById("bgCanvas");
+    var lens = document.getElementById("bgLens");
+    var lensCanvas = document.getElementById("bgLensCanvas");
+    if (!canvas || !canvas.getContext) return;
 
-    window.addEventListener("pointermove", function (e) {
-      document.documentElement.style.setProperty("--cursor-x", e.clientX + "px");
-      document.documentElement.style.setProperty("--cursor-y", e.clientY + "px");
-    }, { passive: true });
+    var W = 320;
+    var H = 180;
+    canvas.width = W;
+    canvas.height = H;
+    var ctx = canvas.getContext("2d");
+    var lctx = null;
+    if (lensCanvas) {
+      lensCanvas.width = W;
+      lensCanvas.height = H;
+      lctx = lensCanvas.getContext("2d");
+    }
+
+    function rgba(c, a) {
+      return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + (a === undefined ? c[3] : a) + ")";
+    }
+
+    function paint(c, t, palette, dark, withTint) {
+      var base = dark ? FLOW_DARK.base : palette.base;
+      var g = c.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, base[0]);
+      g.addColorStop(0.5, base[1]);
+      g.addColorStop(1, base[2]);
+      c.globalAlpha = 1;
+      c.fillStyle = g;
+      c.fillRect(0, 0, W, H);
+
+      c.globalAlpha = dark ? FLOW_DARK.blobAlpha : 1;
+      for (var i = 0; i < FLOW_BLOBS.length; i++) {
+        var b = FLOW_BLOBS[i];
+        var cx = (b.x + b.ax * Math.sin(t / b.px * 2 * Math.PI)) * W;
+        var cy = (b.y + b.ay * Math.cos(t / b.py * 2 * Math.PI)) * H;
+        var rg = c.createRadialGradient(cx, cy, 0, cx, cy, b.r * W);
+        rg.addColorStop(0, rgba(palette.blobs[i]));
+        rg.addColorStop(1, rgba(palette.blobs[i], 0));
+        c.fillStyle = rg;
+        c.fillRect(0, 0, W, H);
+      }
+
+      if (withTint) {
+        c.globalAlpha = 1;
+        c.fillStyle = rgba(dark ? FLOW_DARK.tint : palette.tint);
+        c.fillRect(0, 0, W, H);
+      }
+    }
+
+    var start = performance.now();
+
+    function draw(now) {
+      var t = (now - start) / 1000;
+      var dark = document.documentElement.getAttribute("data-theme") === "dark";
+      var palette = FLOW_PALETTES[document.documentElement.getAttribute("data-bg") || ""] || FLOW_PALETTES[""];
+      paint(ctx, t, palette, dark, true);
+      if (lctx) paint(lctx, t, palette, dark, false);
+    }
+
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      draw(performance.now());
+    } else {
+      var last = 0;
+      var loop = function (now) {
+        requestAnimationFrame(loop);
+        if (now - last < 32) return;
+        last = now;
+        draw(now);
+      };
+      requestAnimationFrame(loop);
+      draw(performance.now());
+    }
+
+    if (lens && lensCanvas) {
+      var radius = 160;
+      var x = null;
+      var y = null;
+      var apply = function () {
+        var left = (x === null ? window.innerWidth / 2 : x) - radius;
+        var top = (y === null ? window.innerHeight / 2 : y) - radius;
+        lens.style.transform = "translate3d(" + left + "px," + top + "px,0)";
+        lensCanvas.style.transform = "translate3d(" + (-left) + "px," + (-top) + "px,0)";
+      };
+      window.addEventListener("pointermove", function (e) {
+        x = e.clientX;
+        y = e.clientY;
+        apply();
+      }, { passive: true });
+      window.addEventListener("resize", apply);
+      apply();
+    }
   }
 
   function weatherLabel(code) {
@@ -723,7 +818,7 @@
       });
   }
 
-  initBackground();
+  initFlowBackground();
   initWeather();
   customSites = getStoredCustomSites();
   updateClock();
